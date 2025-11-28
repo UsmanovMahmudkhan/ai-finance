@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+opencv-python
+pytesseract
+google-generativeai
+numpy
+pandas
+scikit-learn
+python-dotenv
+requests
