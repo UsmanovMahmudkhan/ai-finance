@@ -10,7 +10,7 @@ class AIClient:
             print("Warning: GOOGLE_API_KEY not set")
         else:
             genai.configure(api_key=api_key)
-            self.model = genai.GenerativeModel('gemini-pro')
+            self.model = genai.GenerativeModel('gemini-2.0-flash-exp')
 
     def analyze_receipt(self, ocr_text: str) -> Dict[str, Any]:
         prompt = f"""

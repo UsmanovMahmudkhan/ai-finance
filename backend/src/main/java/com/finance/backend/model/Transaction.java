@@ -19,10 +19,11 @@ public class Transaction {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "receipt_id")
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @com.fasterxml.jackson.annotation.JsonBackReference
     private Receipt receipt;
 
     @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonManagedReference
     private java.util.List<Item> items;
 
     private String merchantName;
