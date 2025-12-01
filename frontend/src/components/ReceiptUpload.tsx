@@ -101,7 +101,7 @@ export const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ userId, onUploadSu
                                 id="file-upload"
                                 type="file"
                                 className="hidden"
-                                accept="image/*"
+                                accept="image/jpeg,image/jpg,image/png,image/gif,image/webp,image/heic,.jpeg,.jpg,.png,.gif,.webp,.heic"
                                 onChange={handleFileSelect}
                             />
                             <div className="w-16 h-16 bg-stripe-100 text-stripe-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">

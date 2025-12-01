@@ -98,7 +98,7 @@ public class ReceiptServiceImpl implements ReceiptService {
 
     @Override
     public List<Receipt> getUserReceipts(Long userId) {
-        return receiptRepository.findByUserId(userId);
+        return receiptRepository.findByUser_Id(userId);
     }
 
     @Override
