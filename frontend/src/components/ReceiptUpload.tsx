@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { Upload, X, FileText, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useState, useCallback, useRef } from 'react';
+import { Upload, X, FileText, CheckCircle, AlertCircle, Loader2, Camera } from 'lucide-react';
 import { uploadReceipt } from '../api';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -14,6 +14,8 @@ export const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ userId, onUploadSu
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const cameraInputRef = useRef<HTMLInputElement>(null);
 
     const handleDrag = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -40,6 +42,10 @@ export const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ userId, onUploadSu
             setFile(e.target.files[0]);
             setError(null);
         }
+    };
+
+    const handleCameraCapture = () => {
+        cameraInputRef.current?.click();
     };
 
     const handleUpload = async () => {
@@ -95,13 +101,22 @@ export const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ userId, onUploadSu
                             onDragLeave={handleDrag}
                             onDragOver={handleDrag}
                             onDrop={handleDrop}
-                            onClick={() => document.getElementById('file-upload')?.click()}
+                            onClick={() => fileInputRef.current?.click()}
                         >
                             <input
+                                ref={fileInputRef}
                                 id="file-upload"
                                 type="file"
                                 className="hidden"
                                 accept="image/jpeg,image/jpg,image/png,image/gif,image/webp,image/heic,.jpeg,.jpg,.png,.gif,.webp,.heic"
+                                onChange={handleFileSelect}
+                            />
+                            <input
+                                ref={cameraInputRef}
+                                type="file"
+                                className="hidden"
+                                accept="image/*"
+                                capture="environment"
                                 onChange={handleFileSelect}
                             />
                             <div className="w-16 h-16 bg-stripe-100 text-stripe-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
@@ -109,6 +124,17 @@ export const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ userId, onUploadSu
                             </div>
                             <p className="text-slate-600 font-medium">Click to upload or drag and drop</p>
                             <p className="text-slate-400 text-sm mt-1">PNG, JPG, GIF up to 10MB</p>
+
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCameraCapture();
+                                }}
+                                className="mt-4 px-4 py-2 bg-white border-2 border-stripe-300 text-stripe-600 rounded-xl font-medium hover:bg-stripe-50 transition-all flex items-center space-x-2 mx-auto"
+                            >
+                                <Camera size={20} />
+                                <span>Take Photo</span>
+                            </button>
                         </motion.div>
                     ) : (
                         <motion.div

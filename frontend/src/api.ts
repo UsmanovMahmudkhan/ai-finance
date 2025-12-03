@@ -49,3 +49,65 @@ export const getUserReceipts = async (userId: number): Promise<Receipt[]> => {
     }
     return response.json();
 };
+
+export const getSpending = async (userId: number, period: 'day' | 'month' | 'year') => {
+    const response = await fetch(`${API_BASE_URL}/analytics/spending?userId=${userId}&period=${period}`);
+    if (!response.ok) throw new Error('Failed to fetch spending data');
+    return response.json();
+};
+
+export const getCategorySpending = async (userId: number) => {
+    const response = await fetch(`${API_BASE_URL}/analytics/categories?userId=${userId}`);
+    if (!response.ok) throw new Error('Failed to fetch category data');
+    return response.json();
+};
+
+export const getSuggestions = async (userId: number) => {
+    const response = await fetch(`${API_BASE_URL}/analytics/suggestions?userId=${userId}`);
+    if (!response.ok) throw new Error('Failed to fetch suggestions');
+    return response.json();
+};
+
+export interface Goal {
+    id?: number;
+    title: string;
+    targetAmount: number;
+    currentAmount: number;
+    category: string;
+    deadline: string;
+    status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+}
+
+export const getGoals = async (userId: number): Promise<Goal[]> => {
+    const response = await fetch(`${API_BASE_URL}/goals?userId=${userId}`);
+    if (!response.ok) throw new Error('Failed to fetch goals');
+    return response.json();
+};
+
+export const createGoal = async (userId: number, goal: Partial<Goal>): Promise<Goal> => {
+    const response = await fetch(`${API_BASE_URL}/goals?userId=${userId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(goal)
+    });
+    if (!response.ok) throw new Error('Failed to create goal');
+    return response.json();
+};
+
+export const updateGoal = async (goalId: number, updates: Partial<Goal>): Promise<Goal> => {
+    const response = await fetch(`${API_BASE_URL}/goals/${goalId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+    });
+    if (!response.ok) throw new Error('Failed to update goal');
+    return response.json();
+};
+
+export const generateGoals = async (userId: number) => {
+    const response = await fetch(`${API_BASE_URL}/goals/generate?userId=${userId}`, {
+        method: 'POST'
+    });
+    if (!response.ok) throw new Error('Failed to generate goals');
+    return response.json();
+};

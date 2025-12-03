@@ -11,11 +11,15 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import java.nio.file.Path;
 
+import org.springframework.beans.factory.annotation.Value;
+
 @Service
 public class PythonAIServiceClient {
 
     private final RestTemplate restTemplate = new RestTemplate();
-    private final String AI_SERVICE_URL = "http://ai-service:8000/process_receipt";
+
+    @Value("${ai.service.url}")
+    private String aiServiceUrl;
 
     public AIAnalysisResponse analyzeReceipt(Path imagePath) {
         HttpHeaders headers = new HttpHeaders();
@@ -26,6 +30,26 @@ public class PythonAIServiceClient {
 
         HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
 
-        return restTemplate.postForObject(AI_SERVICE_URL, requestEntity, AIAnalysisResponse.class);
+        return restTemplate.postForObject(aiServiceUrl, requestEntity, AIAnalysisResponse.class);
+    }
+
+    public java.util.Map<String, Object> getSpendingAdvice(java.util.Map<String, Object> spendingData) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<java.util.Map<String, Object>> requestEntity = new HttpEntity<>(spendingData, headers);
+
+        String adviceUrl = aiServiceUrl.replace("/process_receipt", "/analyze_spending");
+        return restTemplate.postForObject(adviceUrl, requestEntity, java.util.Map.class);
+    }
+
+    public java.util.Map<String, Object> generateGoals(java.util.Map<String, Object> spendingData) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<java.util.Map<String, Object>> requestEntity = new HttpEntity<>(spendingData, headers);
+
+        String goalsUrl = aiServiceUrl.replace("/process_receipt", "/generate_goals");
+        return restTemplate.postForObject(goalsUrl, requestEntity, java.util.Map.class);
     }
 }

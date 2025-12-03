@@ -48,45 +48,50 @@ public class ReceiptServiceImpl implements ReceiptService {
             receipt.setStatus(com.finance.backend.model.ReceiptStatus.PROCESSING);
 
             // Call Python AI Service
-            AIAnalysisResponse analysis = aiServiceClient.analyzeReceipt(rootLocation.resolve(filename));
+            try {
+                AIAnalysisResponse analysis = aiServiceClient.analyzeReceipt(rootLocation.resolve(filename));
 
-            if (analysis != null && "success".equals(analysis.getStatus())) {
-                receipt.setStatus(com.finance.backend.model.ReceiptStatus.COMPLETED);
+                if (analysis != null && "success".equals(analysis.getStatus())) {
+                    receipt.setStatus(com.finance.backend.model.ReceiptStatus.COMPLETED);
 
-                // Create Transaction
-                com.finance.backend.model.Transaction transaction = new com.finance.backend.model.Transaction();
-                transaction.setReceipt(receipt);
-                if (analysis.getData() != null) {
-                    transaction.setMerchantName(analysis.getData().getMerchant_name());
-                    try {
-                        if (analysis.getData().getDate() != null) {
-                            transaction.setTransactionDate(java.time.LocalDate.parse(analysis.getData().getDate()));
+                    // Create Transaction
+                    com.finance.backend.model.Transaction transaction = new com.finance.backend.model.Transaction();
+                    transaction.setReceipt(receipt);
+                    if (analysis.getData() != null) {
+                        transaction.setMerchantName(analysis.getData().getMerchant_name());
+                        try {
+                            if (analysis.getData().getDate() != null) {
+                                transaction.setTransactionDate(java.time.LocalDate.parse(analysis.getData().getDate()));
+                            }
+                        } catch (Exception e) {
+                            System.err.println("Date parse error: " + e.getMessage());
                         }
-                    } catch (Exception e) {
-                        System.err.println("Date parse error: " + e.getMessage());
-                    }
-                    transaction.setTotalAmount(analysis.getData().getTotal_amount());
-                    transaction.setCurrency(analysis.getData().getCurrency());
+                        transaction.setTotalAmount(analysis.getData().getTotal_amount());
+                        transaction.setCurrency(analysis.getData().getCurrency());
 
-                    // Create Items
-                    if (analysis.getData().getItems() != null) {
-                        List<com.finance.backend.model.Item> items = new java.util.ArrayList<>();
-                        for (AIAnalysisResponse.ExtractedItem extractedItem : analysis.getData().getItems()) {
-                            com.finance.backend.model.Item item = new com.finance.backend.model.Item();
-                            item.setTransaction(transaction);
-                            item.setDescription(extractedItem.getDescription());
-                            item.setQuantity(extractedItem.getQuantity());
-                            item.setUnitPrice(extractedItem.getUnit_price());
-                            item.setCategory(extractedItem.getCategory());
-                            items.add(item);
+                        // Create Items
+                        if (analysis.getData().getItems() != null) {
+                            List<com.finance.backend.model.Item> items = new java.util.ArrayList<>();
+                            for (AIAnalysisResponse.ExtractedItem extractedItem : analysis.getData().getItems()) {
+                                com.finance.backend.model.Item item = new com.finance.backend.model.Item();
+                                item.setTransaction(transaction);
+                                item.setDescription(extractedItem.getDescription());
+                                item.setQuantity(extractedItem.getQuantity());
+                                item.setUnitPrice(extractedItem.getUnit_price());
+                                item.setCategory(extractedItem.getCategory());
+                                items.add(item);
+                            }
+                            transaction.setItems(items);
                         }
-                        transaction.setItems(items);
                     }
+                    receipt.setTransaction(transaction);
+
+                    System.out.println("AI Analysis Result: " + analysis);
+                } else {
+                    receipt.setStatus(com.finance.backend.model.ReceiptStatus.FAILED);
                 }
-                receipt.setTransaction(transaction);
-
-                System.out.println("AI Analysis Result: " + analysis);
-            } else {
+            } catch (Exception e) {
+                System.err.println("AI Service failed: " + e.getMessage());
                 receipt.setStatus(com.finance.backend.model.ReceiptStatus.FAILED);
             }
 
