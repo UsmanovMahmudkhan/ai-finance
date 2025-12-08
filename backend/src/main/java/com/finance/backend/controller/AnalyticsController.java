@@ -42,4 +42,21 @@ public class AnalyticsController {
     public ResponseEntity<Map<String, Object>> getSuggestions(@RequestParam("userId") Long userId) {
         return ResponseEntity.ok(analyticsService.getSpendingAdvice(userId));
     }
+
+    @GetMapping("/predictions")
+    public ResponseEntity<Map<String, Object>> getPredictions(@RequestParam("userId") Long userId) {
+        return ResponseEntity.ok(analyticsService.getSpendingPredictions(userId));
+    }
+
+    @GetMapping("/category-trends")
+    public ResponseEntity<List<Map<String, Object>>> getCategoryTrends(
+            @RequestParam("userId") Long userId,
+            @RequestParam(value = "category", required = false) String category) {
+
+        if (category != null && !category.isEmpty()) {
+            return ResponseEntity.ok(analyticsService.getCategoryTrend(userId, category));
+        } else {
+            return ResponseEntity.ok(analyticsService.getAllCategoryTrends(userId));
+        }
+    }
 }

@@ -27,6 +27,9 @@ public class ReceiptServiceImpl implements ReceiptService {
     @Autowired
     private PythonAIServiceClient aiServiceClient;
 
+    @Autowired
+    private GoalService goalService;
+
     private final Path rootLocation = Paths.get("uploads");
 
     @Override
@@ -95,7 +98,18 @@ public class ReceiptServiceImpl implements ReceiptService {
                 receipt.setStatus(com.finance.backend.model.ReceiptStatus.FAILED);
             }
 
-            return receiptRepository.save(receipt);
+            Receipt savedReceipt = receiptRepository.save(receipt);
+
+            // Update goal progress after successful receipt processing
+            if (receipt.getStatus() == com.finance.backend.model.ReceiptStatus.COMPLETED) {
+                try {
+                    goalService.updateGoalProgress(userId);
+                } catch (Exception e) {
+                    System.err.println("Failed to update goal progress: " + e.getMessage());
+                }
+            }
+
+            return savedReceipt;
         } catch (IOException e) {
             throw new RuntimeException("Failed to store file", e);
         }

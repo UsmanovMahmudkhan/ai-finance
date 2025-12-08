@@ -2,22 +2,50 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { ReceiptUpload } from './components/ReceiptUpload';
 import { Dashboard } from './components/Dashboard';
+import { AssistantVideoChat } from './components/AssistantVideoChat';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { GoalsPage } from './pages/GoalsPage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { PredictionsPage } from './pages/PredictionsPage';
+import { CategoryTrendsPage } from './pages/CategoryTrendsPage';
+import { TutorialOverlay } from './components/TutorialOverlay';
 import { getUserReceipts, Receipt } from './api';
-import { LayoutDashboard, BarChart2, Lightbulb, Target } from 'lucide-react';
+import { LayoutDashboard, BarChart2, Lightbulb, Target, TrendingUp, Sparkles, HelpCircle } from 'lucide-react';
 
 function AppContent() {
     // Hardcoded user ID for MVP
     const USER_ID = 1;
     const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [receipts, setReceipts] = useState<Receipt[]>([]);
+    const [showTutorial, setShowTutorial] = useState(false);
     const location = useLocation();
 
     useEffect(() => {
         getUserReceipts(USER_ID).then(setReceipts).catch(console.error);
     }, [refreshTrigger]);
+
+    // Check if first time user
+    useEffect(() => {
+        const hasSeenTutorial = localStorage.getItem('hasSeenTutorial');
+        if (!hasSeenTutorial) {
+            setShowTutorial(true);
+        }
+    }, []);
+
+    const handleTutorialComplete = () => {
+        localStorage.setItem('hasSeenTutorial', 'true');
+        setShowTutorial(false);
+    };
+
+    const handleTutorialSkip = () => {
+        localStorage.setItem('hasSeenTutorial', 'true');
+        setShowTutorial(false);
+    };
+
+    const handleRestartTutorial = () => {
+        setShowTutorial(true);
+    };
 
     const NavLink = ({ to, icon: Icon, children }: { to: string; icon: any; children: React.ReactNode }) => {
         const isActive = location.pathname === to;
@@ -58,8 +86,18 @@ function AppContent() {
                         <NavLink to="/" icon={LayoutDashboard}>Dashboard</NavLink>
                         <NavLink to="/analytics" icon={BarChart2}>Analytics</NavLink>
                         <NavLink to="/insights" icon={Lightbulb}>Insights</NavLink>
+                        <NavLink to="/predictions" icon={Sparkles}>Predictions</NavLink>
                         <NavLink to="/goals" icon={Target}>Goals</NavLink>
+                        <NavLink to="/ai-assistant" icon={Sparkles}>AI Assistant</NavLink>
                     </nav>
+
+                    <button
+                        onClick={handleRestartTutorial}
+                        className="ml-4 p-2 text-slate-600 hover:text-stripe-600 hover:bg-white rounded-xl transition-all"
+                        title="Show Tutorial"
+                    >
+                        <HelpCircle size={24} />
+                    </button>
                 </header>
 
                 <Routes>
@@ -68,7 +106,7 @@ function AppContent() {
                             <ReceiptUpload userId={USER_ID} onUploadSuccess={() => setRefreshTrigger(prev => prev + 1)} />
                             <div className="space-y-6">
                                 <div className="flex items-center justify-between border-b border-stripe-200 pb-4">
-                                    <h2 className="text-2xl font-bold text-slate-900">Recent Activity</h2>
+                                    <h2 className="text-2xl font-bold text-slate-900" data-tutorial="dashboard-heading">Recent Activity</h2>
                                 </div>
                                 <Dashboard receipts={receipts} />
                             </div>
@@ -76,8 +114,33 @@ function AppContent() {
                     } />
                     <Route path="/analytics" element={<AnalyticsPage userId={USER_ID} />} />
                     <Route path="/insights" element={<InsightsPage userId={USER_ID} />} />
+                    <Route path="/predictions" element={<PredictionsPage userId={USER_ID} />} />
+                    <Route path="/category-trends" element={<CategoryTrendsPage userId={USER_ID} />} />
                     <Route path="/goals" element={<GoalsPage userId={USER_ID} />} />
+                    <Route path="/ai-assistant" element={<AIAssistantPage userId={USER_ID} />} />
                 </Routes>
+
+                {/* Tutorial Overlay */}
+                <TutorialOverlay
+                    isActive={showTutorial}
+                    onComplete={handleTutorialComplete}
+                    onSkip={handleTutorialSkip}
+                />
+                {/* Startup Footer */}
+                <footer className="mt-24 border-t border-slate-200 py-12 text-center relative z-10">
+                    <div className="flex flex-col items-center justify-center space-y-4">
+                        <div className="flex items-center space-x-2 text-stripe-600">
+                            <Sparkles size={16} />
+                            <span className="text-sm font-semibold tracking-wide uppercase">AI Finance Inc.</span>
+                        </div>
+                        <p className="text-slate-500 font-medium">
+                            Developed by <span className="text-slate-900">Mahmudkhon</span> and <span className="text-slate-900">Fyodor</span>
+                        </p>
+                        <p className="text-slate-400 text-sm">
+                            © 2025 • Building the future of personal finance
+                        </p>
+                    </div>
+                </footer>
             </div>
         </div>
     );

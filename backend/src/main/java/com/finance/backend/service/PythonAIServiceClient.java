@@ -52,4 +52,14 @@ public class PythonAIServiceClient {
         String goalsUrl = aiServiceUrl.replace("/process_receipt", "/generate_goals");
         return restTemplate.postForObject(goalsUrl, requestEntity, java.util.Map.class);
     }
+
+    public java.util.Map<String, Object> getPredictions(java.util.Map<String, Object> historicalData) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<java.util.Map<String, Object>> requestEntity = new HttpEntity<>(historicalData, headers);
+
+        String predictUrl = aiServiceUrl.replace("/process_receipt", "/predict_spending");
+        return restTemplate.postForObject(predictUrl, requestEntity, java.util.Map.class);
+    }
 }

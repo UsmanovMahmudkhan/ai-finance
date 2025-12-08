@@ -32,8 +32,12 @@ services:
     container_name: finance_ai_service
     ports:
       - "8000:8000"
-    env_file:
-      - ./ai-service/.env
+    environment:
+      - VERTEX_AI_KEY=${VERTEX_AI_KEY}
+      - DUMMY_MODE=false
+      - VERTEX_AI_KEY=${VERTEX_AI_KEY}
+    volumes:
+      - ./ai-service:/app
 
   frontend:
     build: ./frontend

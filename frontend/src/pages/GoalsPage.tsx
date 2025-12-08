@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getGoals, generateGoals, createGoal, Goal } from '../api';
 import { motion } from 'framer-motion';
-import { Target, TrendingUp, Sparkles, Plus } from 'lucide-react';
+import { Target, TrendingUp, Sparkles, Plus, Info, Upload } from 'lucide-react';
 
 export const GoalsPage = ({ userId }: { userId: number }) => {
     const [goals, setGoals] = useState<Goal[]>([]);
@@ -67,6 +67,32 @@ export const GoalsPage = ({ userId }: { userId: number }) => {
                 </button>
             </div>
 
+            {/* Informational Banner */}
+            {goals.length > 0 && (
+                <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-5"
+                >
+                    <div className="flex items-start space-x-3">
+                        <div className="bg-blue-500 rounded-full p-2 flex-shrink-0">
+                            <Info size={20} className="text-white" />
+                        </div>
+                        <div className="flex-1">
+                            <h4 className="font-bold text-blue-900 mb-1">How Goal Tracking Works</h4>
+                            <p className="text-sm text-blue-700 leading-relaxed">
+                                Your goals update automatically when you upload receipts! The <strong>current amount</strong> shows your spending this month in each category.
+                                Upload receipts to track your progress toward staying within your budget targets.
+                            </p>
+                            <div className="mt-3 flex items-center space-x-2 text-xs text-blue-600">
+                                <Upload size={14} />
+                                <span className="font-medium">Upload receipts → Goals update automatically</span>
+                            </div>
+                        </div>
+                    </div>
+                </motion.div>
+            )}
+
             {goals.length === 0 ? (
                 <div className="text-center py-20 bg-white rounded-3xl shadow-lg border border-slate-100">
                     <div className="w-24 h-24 bg-stripe-100 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -119,16 +145,25 @@ export const GoalsPage = ({ userId }: { userId: number }) => {
                             </div>
 
                             <div className="flex justify-between items-baseline mb-2">
-                                <span className="text-2xl font-bold text-slate-800">
-                                    ${goal.currentAmount.toFixed(2)}
-                                </span>
-                                <span className="text-sm text-slate-400">
-                                    of ${goal.targetAmount.toFixed(2)}
-                                </span>
+                                <div>
+                                    <p className="text-xs text-slate-500 uppercase font-bold tracking-wider mb-1">Spent This Month</p>
+                                    <span className="text-2xl font-bold text-slate-800">
+                                        ${goal.currentAmount.toFixed(2)}
+                                    </span>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-xs text-slate-500 uppercase font-bold tracking-wider mb-1">Budget Target</p>
+                                    <span className="text-sm text-slate-600 font-semibold">
+                                        ${goal.targetAmount.toFixed(2)}
+                                    </span>
+                                </div>
                             </div>
 
-                            <div className="text-xs text-slate-400 mt-4">
-                                Deadline: {new Date(goal.deadline).toLocaleDateString()}
+                            <div className="text-xs text-slate-400 mt-4 pt-3 border-t border-slate-100">
+                                <div className="flex justify-between">
+                                    <span>Deadline:</span>
+                                    <span className="font-medium">{new Date(goal.deadline).toLocaleDateString()}</span>
+                                </div>
                             </div>
                         </motion.div>
                     ))}

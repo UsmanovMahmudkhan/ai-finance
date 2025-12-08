@@ -25,3 +25,10 @@ ai-service/*.pyc
 .DS_Store
 uploads/
 db_data/
+
+.env
+.env.example
+*.log
+ai-service/output.log
+backend/backend.log
+frontend/frontend.log

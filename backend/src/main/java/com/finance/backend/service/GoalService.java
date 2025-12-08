@@ -60,4 +60,33 @@ public class GoalService {
 
         return aiServiceClient.generateGoals(data);
     }
+
+    @Autowired
+    private com.finance.backend.repository.TransactionRepository transactionRepository;
+
+    public void updateGoalProgress(Long userId) {
+        // Get current month in YYYY-MM format
+        String currentMonth = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM"));
+
+        // Fetch spending for current month
+        List<Map<String, Object>> spending = transactionRepository.findCategorySpendingForMonth(userId, currentMonth);
+
+        // Convert to map for easier lookup
+        Map<String, Double> spendingMap = new java.util.HashMap<>();
+        for (Map<String, Object> entry : spending) {
+            String category = (String) entry.get("category");
+            Double total = ((Number) entry.get("total")).doubleValue();
+            spendingMap.put(category, total);
+        }
+
+        // Update active goals
+        List<Goal> goals = goalRepository.findByUser_Id(userId);
+        for (Goal goal : goals) {
+            if (goal.getStatus() == com.finance.backend.model.GoalStatus.ACTIVE) {
+                Double spent = spendingMap.getOrDefault(goal.getCategory(), 0.0);
+                goal.setCurrentAmount(spent);
+                goalRepository.save(goal);
+            }
+        }
+    }
 }

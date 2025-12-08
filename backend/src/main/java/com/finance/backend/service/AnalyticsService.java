@@ -42,4 +42,24 @@ public class AnalyticsService {
 
         return aiServiceClient.getSpendingAdvice(data);
     }
+
+    public Map<String, Object> getSpendingPredictions(Long userId) {
+        List<Map<String, Object>> monthlySpending = getMonthlySpending(userId);
+        List<Map<String, Object>> categoryByMonth = transactionRepository.findCategorySpendingByMonth(userId);
+
+        // Prepare historical data for AI
+        Map<String, Object> historicalData = new java.util.HashMap<>();
+        historicalData.put("monthly_spending", monthlySpending);
+        historicalData.put("category_by_month", categoryByMonth);
+
+        return aiServiceClient.getPredictions(historicalData);
+    }
+
+    public List<Map<String, Object>> getCategoryTrend(Long userId, String category) {
+        return transactionRepository.findCategoryTrend(userId, category);
+    }
+
+    public List<Map<String, Object>> getAllCategoryTrends(Long userId) {
+        return transactionRepository.findCategorySpendingByMonth(userId);
+    }
 }

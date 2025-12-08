@@ -72,7 +72,10 @@ export const ReceiptUpload: React.FC<ReceiptUploadProps> = ({ userId, onUploadSu
             transition={{ duration: 0.5 }}
             className="w-full max-w-xl mx-auto"
         >
-            <div className="glass-card rounded-3xl p-8 border border-white/20 shadow-xl relative overflow-hidden">
+            <div
+                className="glass-card rounded-3xl p-8 border border-white/20 shadow-xl relative overflow-hidden"
+                data-tutorial="upload-area"
+            >
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-stripe-300 via-stripe-500 to-stripe-300 opacity-50" />
 
                 <div className="text-center mb-8">

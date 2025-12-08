@@ -111,3 +111,40 @@ export const generateGoals = async (userId: number) => {
     if (!response.ok) throw new Error('Failed to generate goals');
     return response.json();
 };
+
+export interface Prediction {
+    month: string;
+    category: string;
+    predicted_amount: number;
+    confidence: string;
+    trend: string;
+    lower_bound: number;
+    upper_bound: number;
+}
+
+export interface PredictionResponse {
+    predictions: Prediction[];
+    overall_insights: string[];
+    total_predicted: { [month: string]: number };
+}
+
+export const getPredictions = async (userId: number): Promise<PredictionResponse> => {
+    const response = await fetch(`${API_BASE_URL}/analytics/predictions?userId=${userId}`);
+    if (!response.ok) throw new Error('Failed to fetch predictions');
+    return response.json();
+};
+
+export interface CategoryTrendData {
+    month: string;
+    category: string;
+    total: number;
+}
+
+export const getCategoryTrends = async (userId: number, category?: string): Promise<CategoryTrendData[]> => {
+    const url = category
+        ? `${API_BASE_URL}/analytics/category-trends?userId=${userId}&category=${category}`
+        : `${API_BASE_URL}/analytics/category-trends?userId=${userId}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Failed to fetch category trends');
+    return response.json();
+};

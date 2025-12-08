@@ -12,6 +12,8 @@ import java.time.LocalDate;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@lombok.EqualsAndHashCode(exclude = { "receipt", "items" })
+@lombok.ToString(exclude = { "receipt" })
 public class Transaction {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getCategorySpending, getSuggestions } from '../api';
 import { motion } from 'framer-motion';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
@@ -7,6 +8,7 @@ import { Lightbulb, TrendingUp, DollarSign } from 'lucide-react';
 const COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#3b82f6'];
 
 export const InsightsPage = ({ userId }: { userId: number }) => {
+    const navigate = useNavigate();
     const [categories, setCategories] = useState<any[]>([]);
     const [suggestions, setSuggestions] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -21,6 +23,10 @@ export const InsightsPage = ({ userId }: { userId: number }) => {
             setLoading(false);
         }).catch(console.error);
     }, [userId]);
+
+    const handleCategoryClick = (category: string) => {
+        navigate(`/category-trends?category=${encodeURIComponent(category)}`);
+    };
 
     if (loading) return (
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -51,6 +57,9 @@ export const InsightsPage = ({ userId }: { userId: number }) => {
                                 outerRadius={140}
                                 paddingAngle={5}
                                 dataKey="total"
+                                nameKey="category"
+                                onClick={(data) => handleCategoryClick(data.category)}
+                                style={{ cursor: 'pointer' }}
                             >
                                 {categories.map((entry, index) => (
                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -61,6 +70,7 @@ export const InsightsPage = ({ userId }: { userId: number }) => {
                         </PieChart>
                     </ResponsiveContainer>
                 </div>
+                <p className="text-sm text-slate-500 text-center mt-4">Click on a category to view detailed trends</p>
             </motion.div>
 
             {/* AI Suggestions */}

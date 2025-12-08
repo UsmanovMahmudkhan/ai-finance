@@ -20,4 +20,16 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     @Query("SELECT i.category as category, SUM(i.unitPrice * i.quantity) as total FROM Item i WHERE i.transaction.receipt.user.id = :userId GROUP BY i.category")
     List<Map<String, Object>> findCategorySpending(@Param("userId") Long userId);
+
+    @Query("SELECT FUNCTION('to_char', t.transactionDate, 'YYYY-MM') as month, i.category as category, SUM(i.unitPrice * i.quantity) as total FROM Item i JOIN i.transaction t WHERE t.receipt.user.id = :userId GROUP BY FUNCTION('to_char', t.transactionDate, 'YYYY-MM'), i.category ORDER BY month, i.category")
+    List<Map<String, Object>> findCategorySpendingByMonth(@Param("userId") Long userId);
+
+    @Query("SELECT FUNCTION('to_char', t.transactionDate, 'YYYY-MM') as month, i.category as category, SUM(i.unitPrice * i.quantity) as total FROM Item i JOIN i.transaction t WHERE t.receipt.user.id = :userId AND i.category = :category GROUP BY FUNCTION('to_char', t.transactionDate, 'YYYY-MM'), i.category ORDER BY month")
+    List<Map<String, Object>> findCategoryTrend(@Param("userId") Long userId, @Param("category") String category);
+
+    @Query("SELECT t FROM Transaction t WHERE t.receipt.user.id = :userId ORDER BY t.transactionDate DESC")
+    List<Transaction> findAllByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT i.category as category, SUM(i.unitPrice * i.quantity) as total FROM Item i JOIN i.transaction t WHERE t.receipt.user.id = :userId AND FUNCTION('to_char', t.transactionDate, 'YYYY-MM') = :month GROUP BY i.category")
+    List<Map<String, Object>> findCategorySpendingForMonth(@Param("userId") Long userId, @Param("month") String month);
 }
