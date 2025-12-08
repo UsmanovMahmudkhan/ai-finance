@@ -149,42 +149,25 @@ class MultimodalAssistant:
                 elif not full_response:
                      yield "" # Yield empty if no text at all
             except Exception as e:
-                if "429" in str(e) or "Resource exhausted" in str(e) or "404" in str(e):
-                    logger.warning(f"Gemini error ({e}), retrying with Flash...")
-                    # Fallback/Retry with Flash (Flash is usually 15 RPM, Pro is 2 RPM free)
-                    # Add simple backoff
-                    await asyncio.sleep(2) 
-                    fallback_model = genai.GenerativeModel('gemini-2.0-flash')
-                    response = await fallback_model.generate_content_async(
-                        parts,
-                        generation_config={
-                            "temperature": 0.7,
-                            "max_output_tokens": 300,
-                        },
-                        stream=True
-                    )
-                    full_response = ""
-                    async for chunk in response:
-                        if chunk.candidates and chunk.candidates[0].content.parts:
-                           text = chunk.text
-                           full_response += text
-                           yield text
+                # Specialized handling for common API errors
+                error_str = str(e)
+                if "429" in error_str or "Resource exhausted" in error_str:
+                    logger.warning(f"Gemini 429/Resource Exhausted: {e}")
+                    # Try fallback immediately if logical, or just inform user to wait
+                    yield "I'm currently fully occupied with other requests. Please give me a moment and try again."
+                elif "503" in error_str or "Service Unavailable" in error_str:
+                     logger.warning(f"Gemini 503/Service Unavailable: {e}")
+                     yield "I'm having trouble connecting to my brain right now. Please try again in 10 seconds."
+                elif "400" in error_str: # Safety issues often come as 400 or blocked
+                     logger.warning(f"Gemini 400/Block: {e}")
+                     yield "I can't respond to that request due to safety policies."
                 else:
-                    raise e
-                    
-            # Store in conversation history
-            self.conversation_history.append({
-                "timestamp": datetime.now().isoformat(),
-                "user_input": text_input or "visual/audio input",
-                "ai_response": full_response,
-                "has_video": video_frame is not None,
-                "has_audio": audio_chunk is not None
-            })
-            
+                    logger.error(f"Gemini unexpected error: {e}", exc_info=True)
+                    yield "I encountered an error processing your request."
+
         except Exception as e:
-            logger.error(f"AI generation error: {e}")
-            error_msg = f"I'm currently experiencing high traffic. Please try again in a moment. (Debug: {str(e)})"
-            yield error_msg
+            logger.error(f"Multimodal pipeline error: {e}", exc_info=True)
+            yield "System error encountered."
             
     def _build_system_prompt(self) -> str:
         """Build system prompt with financial context"""

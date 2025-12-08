@@ -5,35 +5,77 @@ import { Video, Mic, MicOff, VideoOff, MessageSquare, X, Sparkles } from 'lucide
 const WS_URL = 'ws://localhost:8000/ws/multimodal';
 
 export const AIAssistantPage = ({ userId }: { userId: number }) => {
-    const [isConnected, setIsConnected] = useState(false);
+    const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected' | 'reconnecting'>('disconnected');
     const [isVideoOn, setIsVideoOn] = useState(false);
     const [isAudioOn, setIsAudioOn] = useState(false);
     const [messages, setMessages] = useState<Array<{ type: 'user' | 'ai'; text: string }>>([]);
     const [streamingResponse, setStreamingResponse] = useState('');
+    const [error, setError] = useState<string | null>(null);
+
+    // Derived state for backward compatibility and UI logic
+    const isConnected = connectionStatus === 'connected';
 
     const ws = useRef<WebSocket | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const mediaStream = useRef<MediaStream | null>(null);
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const animationFrameRef = useRef<number>();
+    // Use 'any' to avoid NodeJS namespace issues in browser environment if types are missing
+    const heartbeatInterval = useRef<any>();
+    const reconnectTimeout = useRef<any>();
+    const reconnectAttempts = useRef(0);
+    const MAX_RECONNECT_ATTEMPTS = 5;
+
 
     const responseRef = useRef('');
+    const speechBuffer = useRef('');
 
     useEffect(() => {
         return () => {
-            disconnectWebSocket();
-            stopMediaStream();
+            cleanupSession();
         };
     }, []);
 
-    const speechBuffer = useRef('');
+    const cleanupSession = () => {
+        disconnectWebSocket(true); // true = intentional disconnect
+        stopMediaStream();
+        if (reconnectTimeout.current) clearTimeout(reconnectTimeout.current);
+    };
+
+    const speak = (text: string) => {
+        // Check if audio is currently enabled (e.g., via a state variable or derived from mediaStream)
+        // For now, we'll assume audio is always on if the session is active for TTS.
+        // If you have a separate `isAudioOn` state for user control, you'd use it here.
+        // if (!isAudioOn) return; // Uncomment if you re-introduce isAudioOn for TTS control
+
+        // Cancel any current speech
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        // Select a pleasant voice if available (optional optimization)
+        const voices = window.speechSynthesis.getVoices();
+        const preferredVoice = voices.find(v => v.name.includes('Google US English') || v.name.includes('Samantha'));
+        if (preferredVoice) utterance.voice = preferredVoice;
+
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        window.speechSynthesis.speak(utterance);
+    };
 
     const connectWebSocket = () => {
+        if (ws.current?.readyState === WebSocket.OPEN) return;
+
+        setConnectionStatus(prev => prev === 'reconnecting' ? 'reconnecting' : 'connecting');
+        setError(null);
+
         ws.current = new WebSocket(`${WS_URL}/${userId}`);
 
         ws.current.onopen = () => {
             console.log('WS Open');
-            setIsConnected(true);
+            setConnectionStatus('connected');
+            reconnectAttempts.current = 0;
+            startHeartbeat();
+
             // Send initial context
             ws.current?.send(JSON.stringify({
                 type: 'set_context',
@@ -51,24 +93,12 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
             if (data.type === 'response_chunk') {
                 responseRef.current += data.text;
                 setStreamingResponse(responseRef.current);
-
-                // Streaming TTS Logic
-                speechBuffer.current += data.text;
-                // Regex for sentence endings (. ? ! followed by space or end)
-                // Note: simplified regex, might fail on "Dr. Smith" etc, but good enough for demo
-                const sentenceMatch = speechBuffer.current.match(/^(.+?([.?!]+))(\s+|$)/);
-                if (sentenceMatch) {
-                    const sentence = sentenceMatch[1];
-                    speak(sentence.trim());
-                    // Remove spoken sentence from buffer (keep the rest)
-                    speechBuffer.current = speechBuffer.current.substring(sentenceMatch[0].length);
-                }
-
+                handleStreamingTTS(data.text);
             } else if (data.type === 'response_complete') {
                 const messageToAdd = responseRef.current;
                 setMessages(prev => [...prev, { type: 'ai' as const, text: messageToAdd }]);
 
-                // Speak any remaining text in buffer (e.g. no final punctuation)
+                // Speak any remaining text in buffer
                 if (speechBuffer.current.trim()) {
                     speak(speechBuffer.current.trim());
                 }
@@ -76,40 +106,74 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
                 responseRef.current = '';
                 speechBuffer.current = '';
                 setStreamingResponse('');
+            } else if (data.type === 'pong') {
+                // Heartbeat response, connection is healthy
+            } else if (data.type === 'error') {
+                console.error('AI Service Error:', data.message);
+                setError(data.message);
             }
         };
 
         ws.current.onclose = (e) => {
             console.log('WS Close', e.code, e.reason);
-            setIsConnected(false);
+            stopHeartbeat();
+
+            // If strictly intentional disconnect, don't reconnect
+            if (connectionStatus === 'disconnected') return;
+
+            setConnectionStatus('disconnected');
+
+            // Attempt reconnect if not normal closure
+            if (e.code !== 1000 && reconnectAttempts.current < MAX_RECONNECT_ATTEMPTS) {
+                const timeout = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 10000);
+                console.log(`Reconnecting in ${timeout}ms... (Attempt ${reconnectAttempts.current + 1})`);
+                setConnectionStatus('reconnecting');
+
+                reconnectTimeout.current = setTimeout(() => {
+                    reconnectAttempts.current++;
+                    connectWebSocket();
+                }, timeout);
+            } else if (reconnectAttempts.current >= MAX_RECONNECT_ATTEMPTS) {
+                setError("Unable to connect to AI service. Please try again later.");
+            }
         };
 
         ws.current.onerror = (e) => {
             console.error('WS Error', e);
+            // OnError usually precedes OnClose, so let OnClose handle the logic
         };
     };
 
-    const speak = (text: string) => {
-        if (!isAudioOn) return;
-
-        // Cancel any current speech
-        window.speechSynthesis.cancel();
-
-        const utterance = new SpeechSynthesisUtterance(text);
-        // Select a pleasant voice if available (optional optimization)
-        const voices = window.speechSynthesis.getVoices();
-        const preferredVoice = voices.find(v => v.name.includes('Google US English') || v.name.includes('Samantha'));
-        if (preferredVoice) utterance.voice = preferredVoice;
-
-        utterance.rate = 1.0;
-        utterance.pitch = 1.0;
-        window.speechSynthesis.speak(utterance);
+    const startHeartbeat = () => {
+        stopHeartbeat();
+        heartbeatInterval.current = setInterval(() => {
+            if (ws.current?.readyState === WebSocket.OPEN) {
+                ws.current.send(JSON.stringify({ type: 'ping' }));
+            }
+        }, 30000); // 30s heartbeat
     };
 
-    const disconnectWebSocket = () => {
+    const stopHeartbeat = () => {
+        if (heartbeatInterval.current) clearInterval(heartbeatInterval.current);
+    };
+
+    const handleStreamingTTS = (text: string) => {
+        speechBuffer.current += text;
+        const sentenceMatch = speechBuffer.current.match(/^(.+?([.?!]+))(\s+|$)/);
+        if (sentenceMatch) {
+            const sentence = sentenceMatch[1];
+            speak(sentence.trim());
+            speechBuffer.current = speechBuffer.current.substring(sentenceMatch[0].length);
+        }
+    };
+
+    const disconnectWebSocket = (intentional = false) => {
+        if (intentional) {
+            setConnectionStatus('disconnected');
+        }
+        stopHeartbeat();
         ws.current?.close();
         ws.current = null;
-        setIsConnected(false);
         window.speechSynthesis.cancel();
     };
 
@@ -159,7 +223,7 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
                     }
                 };
 
-                mediaRecorder.start(4000); // Send chunks every 4 seconds
+                mediaRecorder.start(6000); // Send chunks every 6 seconds
             } catch (audioErr) {
                 console.error('Audio recording setup failed (video only mode):', audioErr);
                 setIsAudioOn(false);
@@ -213,7 +277,7 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
                 if (ws.current?.readyState === WebSocket.OPEN) {
                     requestAnimationFrame(sendFrame);
                 }
-            }, 2000); // Send every 2 seconds
+            }, 10000); // Send every 10 seconds to avoid rate limits
         };
 
         sendFrame();
@@ -225,8 +289,7 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
     };
 
     const handleEndSession = () => {
-        disconnectWebSocket();
-        stopMediaStream();
+        cleanupSession();
         setMessages([]);
         window.speechSynthesis.cancel();
     };
@@ -271,10 +334,26 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
                             {!isConnected ? (
                                 <button
                                     onClick={handleStartSession}
-                                    className="px-8 py-4 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-2xl font-semibold shadow-xl hover:shadow-2xl transition-all flex items-center space-x-2"
+                                    disabled={connectionStatus === 'connecting' || connectionStatus === 'reconnecting'}
+                                    className={`px-8 py-4 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-2xl font-semibold shadow-xl hover:shadow-2xl transition-all flex items-center space-x-2 ${(connectionStatus === 'connecting' || connectionStatus === 'reconnecting') ? 'opacity-70 cursor-not-allowed' : ''
+                                        }`}
                                 >
-                                    <Video size={20} />
-                                    <span>Start Session</span>
+                                    {connectionStatus === 'reconnecting' ? (
+                                        <>
+                                            <Sparkles className="animate-spin" size={20} />
+                                            <span>Reconnecting...</span>
+                                        </>
+                                    ) : connectionStatus === 'connecting' ? (
+                                        <>
+                                            <Sparkles className="animate-spin" size={20} />
+                                            <span>Connecting...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Video size={20} />
+                                            <span>Start Session</span>
+                                        </>
+                                    )}
                                 </button>
                             ) : (
                                 <>
@@ -328,10 +407,16 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
                             )}
                         </div>
 
-                        {isConnected && (
+                        {connectionStatus === 'connected' && (
                             <div className="flex items-center space-x-2 text-sm text-green-600">
                                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
                                 <span>AI Assistant Active</span>
+                            </div>
+                        )}
+                        {error && (
+                            <div className="flex items-center space-x-2 text-sm text-red-600 mt-2">
+                                <X size={16} />
+                                <span>{error}</span>
                             </div>
                         )}
                     </motion.div>
@@ -340,3 +425,6 @@ export const AIAssistantPage = ({ userId }: { userId: number }) => {
         </div>
     );
 };
+
+// Helper for UI to map status to legacy isConnected boolean
+const useIsConnected = (status: string) => status === 'connected';
